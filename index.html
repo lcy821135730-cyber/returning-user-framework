@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>回归用户体验框架</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: #08080f; color: #ddd; overflow: hidden; }
+
+  .slider { width: 100%; height: 100vh; position: relative; overflow: hidden; }
+  .slides { display: flex; width: 100%; height: 100%; transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
+  .slide { flex-shrink: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; padding: 28px 36px; position: relative; overflow: hidden; }
+
+  .nav { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 18px; z-index: 100; }
+  .nav .dots { display: flex; gap: 8px; }
+  .nav .dot { width: 10px; height: 10px; border-radius: 50%; background: #333; cursor: pointer; transition: all 0.3s; border: none; }
+  .nav .dot.active { background: #7aa3d9; box-shadow: 0 0 14px #4a6fa5; width: 36px; border-radius: 6px; }
+  .nav .btn { background: rgba(255,255,255,0.05); border: 1px solid #333; color: #888; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; font-size: 18px; transition: all 0.25s; display: flex; align-items: center; justify-content: center; }
+  .nav .btn:hover { background: rgba(255,255,255,0.1); color: #fff; border-color: #555; }
+  .page-ctrl { position: fixed; top: 20px; right: 28px; font-size: 14px; color: #444; font-weight: 600; z-index: 100; }
+  .kb-hint { position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%); font-size: 11px; color: #2a2a2a; z-index: 99; letter-spacing: 2px; }
+
+  .rv { opacity: 0; transform: translateY(30px); transition: all 0.45s ease; }
+  .slide.active .rv { opacity: 1; transform: translateY(0); }
+  .slide.active .r1 { transition-delay: 0.05s; } .slide.active .r2 { transition-delay: 0.12s; }
+  .slide.active .r3 { transition-delay: 0.19s; } .slide.active .r4 { transition-delay: 0.26s; }
+  .slide.active .r5 { transition-delay: 0.33s; } .slide.active .r6 { transition-delay: 0.40s; }
+  .slide.active .r7 { transition-delay: 0.47s; } .slide.active .r8 { transition-delay: 0.54s; }
+  .slide.active .r9 { transition-delay: 0.61s; }
+
+  /* ================================================================ */
+  /*  SLIDE 1                                                         */
+  /* ================================================================ */
+  .slide.s1 { background: radial-gradient(ellipse at 30% 20%, #1a0808 0%, #08080f 70%); padding-top: 32px; justify-content: flex-start; }
+  .s1-title { font-size: 36px; font-weight: 800; color: #fff; align-self: flex-start; margin-bottom: 2px; }
+  .s1-title small { font-size: 16px; font-weight: 400; color: #555; display: block; margin-top: 2px; }
+  .s1-grid { width: 100%; max-width: 1100px; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 12px; margin-top: 18px; }
+
+  .pcard {
+    background: linear-gradient(180deg, #1a0e0e 0%, #120a0a 100%);
+    border: 1px solid #2e1a1a; border-radius: 14px;
+    padding: 24px 16px 18px;
+    display: flex; flex-direction: column; align-items: center; text-align: center;
+    gap: 8px; min-height: 200px;
+    transition: transform 0.2s, border-color 0.2s; position: relative;
+  }
+  .pcard:hover { transform: translateY(-4px); border-color: #5a3030; }
+  .pcard .pnum { position: absolute; top: 8px; left: 12px; font-size: 11px; color: #4a2828; font-weight: 700; }
+  .pcard .pico { font-size: 40px; line-height: 1; }
+  .pcard .pquote { font-size: 15px; color: #c0a0a0; font-style: italic; line-height: 1.6; flex: 1; display: flex; align-items: center; }
+  .pcard .ptag { font-size: 12px; color: #e07070; font-weight: 700; padding: 4px 14px; background: rgba(60,20,20,0.4); border-radius: 20px; letter-spacing: 1px; }
+  @media (max-width: 900px) { .s1-grid { grid-template-columns: 1fr 1fr; } }
+
+  /* ================================================================ */
+  /*  SLIDE 2: 甘特图                                                 */
+  /* ================================================================ */
+  .slide.s2 { background: radial-gradient(ellipse at 70% 80%, #0a0a1a 0%, #08080f 70%); padding: 20px 28px; justify-content: flex-start; }
+  .s2-big { font-size: 32px; font-weight: 800; color: #fff; align-self: flex-start; margin-bottom: 4px; }
+  .s2-big small { font-size: 16px; font-weight: 400; color: #555; }
+
+  .g-wrap { width: 100%; max-width: 1200px; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 0; margin-top: 2px; }
+
+  .gg { display: grid; grid-template-columns: 90px repeat(8, 1fr); gap: 0; }
+
+  /* Axis */
+  .g-axis { margin-bottom: 4px; }
+  .g-axis .sp { border-bottom: 1px solid #1a1a30; }
+  .g-axis .dy { text-align: center; padding: 4px 0; font-size: 14px; font-weight: 700; color: #fff; border-bottom: 2px solid #2a2a4a; }
+  .g-axis .dy .sub { font-size: 10px; color: #555; font-weight: 400; display: block; }
+
+  .g-hdr { font-size: 13px; font-weight: 700; letter-spacing: 2px; padding: 4px 0 4px 6px; grid-column: 1 / -1; }
+  .g-hdr.gr { color: #5dbf7a; }
+  .g-hdr.gd { color: #d4a843; }
+
+  .g-row { min-height: 26px; align-items: center; margin-bottom: 1px; }
+  .g-row:hover { background: rgba(255,255,255,0.02); border-radius: 4px; }
+
+  .g-lbl { grid-column: 1; font-size: 11px; color: #999; display: flex; align-items: center; gap: 4px; padding-left: 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .g-lbl .gi { font-size: 14px; flex-shrink: 0; }
+
+  /* Bar for multi-day spans */
+  .g-bar {
+    height: 20px; border-radius: 4px;
+    display: flex; align-items: center; justify-content: center; padding: 0 4px;
+    font-size: 11px; font-weight: 600;
+    overflow: hidden; white-space: nowrap;
+    pointer-events: none;
+  }
+  .g-bar.gr { background: rgba(46,139,87,0.2); border: 1px solid rgba(46,139,87,0.4); color: #7ddf9a; }
+  .g-bar.gd { background: rgba(184,134,11,0.2); border: 1px solid rgba(184,134,11,0.4); color: #e8c86a; }
+  .g-bar.bl { background: rgba(74,111,165,0.2); border: 1px solid rgba(74,111,165,0.4); color: #9ac0e8; }
+  .g-bar.gy { background: rgba(100,100,100,0.15); border: 1px solid rgba(100,100,100,0.3); color: #888; }
+
+  /* Tag for single-day events (replaces dots) */
+  .g-tag {
+    height: 18px; border-radius: 4px;
+    padding: 0 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .g-tag.gr { background: rgba(46,139,87,0.25); border: 1px solid rgba(46,139,87,0.5); color: #7ddf9a; }
+  .g-tag.gd { background: rgba(184,134,11,0.25); border: 1px solid rgba(184,134,11,0.5); color: #e8c86a; }
+  .g-tag.gy { background: rgba(100,100,100,0.2); border: 1px solid rgba(100,100,100,0.4); color: #aaa; }
+
+  /* Merged row (7日签到 + 限时头像框) and (商业化恢复 + 商业化下线) */
+  .g-body { grid-column: 2 / -1; position: relative; height: 22px; }
+  .g-body .bar {
+    position: absolute; top: 2px; height: 18px;
+    border-radius: 4px; display: flex; align-items: center; padding: 0 6px;
+    font-size: 10px; font-weight: 600; white-space: nowrap; overflow: hidden;
+    pointer-events: none;
+  }
+  .g-body .bar.gr { background: rgba(46,139,87,0.2); border: 1px solid rgba(46,139,87,0.4); color: #7ddf9a; }
+  .g-body .bar.gy { background: rgba(100,100,100,0.15); border: 1px solid rgba(100,100,100,0.3); color: #888; }
+  .g-body .tag {
+    position: absolute; top: 3px;
+    height: 16px; border-radius: 3px;
+    padding: 0 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px; font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .g-body .tag.gr { background: rgba(46,139,87,0.3); border: 1px solid rgba(46,139,87,0.6); color: #7ddf9a; }
+  .g-body .tag.gy { background: rgba(100,100,100,0.25); border: 1px solid rgba(100,100,100,0.5); color: #aaa; }
+
+  /* Separator */
+  .g-sep { grid-column: 1 / -1; height: 1px; margin: 4px 0; background: linear-gradient(to right, transparent, #2a2a4a 90px, #2a2a4a 90%, transparent); }
+
+  /* Footnote */
+  .g-foot { font-size: 11px; color: #d4a843; padding: 6px 0 0 90px; line-height: 1.6; }
+
+  /* ================================================================ */
+  /*  SLIDE 3                                                         */
+  /* ================================================================ */
+  .slide.s3 { background: radial-gradient(ellipse at 50% 50%, #0a100a 0%, #08080f 70%); padding: 24px 40px; justify-content: flex-start; }
+  .s3-title { font-size: 36px; font-weight: 800; color: #fff; align-self: flex-start; margin-bottom: 12px; }
+
+  .s3-grid { width: 100%; max-width: 1050px; display: grid; grid-template-columns: 1fr 44px 1fr; gap: 0; flex: 1; align-content: center; }
+
+  .s3col { display: flex; flex-direction: column; gap: 6px; justify-content: center; }
+  .s3col-head { text-align: center; font-size: 15px; font-weight: 700; padding: 6px 0; margin-bottom: 2px; letter-spacing: 2px; border-radius: 8px; }
+  .s3col-head.pr { color: #e07070; background: rgba(60,20,20,0.3); }
+  .s3col-head.so { color: #5dbf7a; background: rgba(20,60,20,0.3); }
+
+  .scard { border-radius: 10px; padding: 12px 16px; display: flex; align-items: center; gap: 12px; transition: transform 0.2s; }
+  .scard:hover { transform: translateX(4px); }
+  .scard.pr { background: #140c0c; border: 1px solid #2e1a1a; text-align: right; justify-content: flex-end; }
+  .scard.so { background: #0c140c; border: 1px solid #1a2e1a; }
+  .scard .sico { font-size: 26px; flex-shrink: 0; }
+  .scard .st .hl { display: block; font-size: 14px; font-weight: 600; }
+  .scard.pr .st .hl { color: #e07070; }
+  .scard.so .st .hl { color: #5dbf7a; }
+  .scard .st .sub { font-size: 12px; color: #888; display: block; margin-top: 1px; }
+  .scard.pr .st .qn { font-size: 11px; color: #a07070; font-style: italic; display: block; }
+
+  .s3mid { display: flex; align-items: center; justify-content: center; }
+  .s3mid .arr { color: #555; font-size: 18px; background: #08080f; width: 28px; height: 28px; border-radius: 50%; border: 1px solid #2a2a2a; display: flex; align-items: center; justify-content: center; }
+</style>
+</head>
+<body>
+
+<div class="slider">
+  <div class="slides" id="slides">
+
+    <!-- ============ SLIDE 1: 痛点 ============ -->
+    <div class="slide s1" data-index="0">
+      <div class="s1-title rv r1">回归真实体验 <small>37 分钟 / 8 个问题</small></div>
+      <div class="s1-grid">
+        <div class="pcard rv r2"><div class="pnum">1</div><div class="pico">🤷</div><div class="pquote">"连点欢迎仪式都没有"</div><div class="ptag">无仪式感</div></div>
+        <div class="pcard rv r3"><div class="pnum">2</div><div class="pico">🔍</div><div class="pquote">"弹窗删了再也找不到"</div><div class="ptag">引导缺失</div></div>
+        <div class="pcard rv r4"><div class="pnum">3</div><div class="pico">🚫</div><div class="pquote">"35分钟弹了8次广告"</div><div class="ptag">广告轰炸</div></div>
+        <div class="pcard rv r5"><div class="pnum">4</div><div class="pico">💸</div><div class="pquote">"还没打爽就让付费"</div><div class="ptag">付费压迫</div></div>
+        <div class="pcard rv r2"><div class="pnum">5</div><div class="pico">💥</div><div class="pquote">"第3局直接破产"</div><div class="ptag">破产过快</div></div>
+        <div class="pcard rv r3"><div class="pnum">6</div><div class="pico">😐</div><div class="pquote">"小场赢这么点没意思"</div><div class="ptag">刺激不足</div></div>
+        <div class="pcard rv r4"><div class="pnum">7</div><div class="pico">🎪</div><div class="pquote">"道具少奖励小"</div><div class="ptag">副玩法弱</div></div>
+        <div class="pcard rv r5"><div class="pnum">8</div><div class="pico">🔒</div><div class="pquote">"想花钱没地方花"</div><div class="ptag">付费无门</div></div>
+      </div>
+    </div>
+
+    <!-- ============ SLIDE 2: 甘特图 ============ -->
+    <div class="slide s2" data-index="1">
+      <div class="s2-big rv r1">留存 + 付费 双轨甘特图 <small>7 天闭环</small></div>
+
+      <div class="g-wrap">
+
+        <!-- Axis -->
+        <div class="gg g-axis rv r2">
+          <div class="sp"></div>
+          <div class="dy">1</div>
+          <div class="dy">2</div>
+          <div class="dy">3</div>
+          <div class="dy">4</div>
+          <div class="dy">5</div>
+          <div class="dy">6</div>
+          <div class="dy">7</div>
+          <div class="dy">8+<span class="sub">正常</span></div>
+        </div>
+
+        <!-- 留存线 -->
+        <div class="gg rv r3"><div class="g-hdr gr">🌱 留存线</div></div>
+
+        <div class="gg g-row rv r3">
+          <div class="g-lbl"><span class="gi">🎁</span>回归礼包</div>
+          <div class="g-tag gr" style="grid-column:2;">回归礼包</div>
+        </div>
+
+        <div class="gg g-row rv r3">
+          <div class="g-lbl"><span class="gi">🛡️</span>安全窗口</div>
+          <div class="g-bar gr" style="grid-column:2;">零广告弹窗</div>
+        </div>
+
+        <div class="gg g-row rv r3">
+          <div class="g-lbl"><span class="gi">🆓</span>首次破产救援</div>
+          <div class="g-tag gr" style="grid-column:2;">免费救援</div>
+        </div>
+
+        <!-- 7日签到 + 限时头像框 merged -->
+        <div class="gg g-row rv r3">
+          <div class="g-lbl"><span class="gi">📅</span>7日签到</div>
+          <div class="g-body">
+            <div class="bar gr" style="left:0%;width:87.5%;">每日领奖</div>
+            <div class="tag gr" style="left:75%;">限时头像框</div>
+          </div>
+        </div>
+
+        <div class="gg g-row rv r3">
+          <div class="g-lbl"><span class="gi">🧩</span>新功能引导</div>
+          <div class="g-bar bl" style="grid-column:2 / 9;">常驻入口·随时回看</div>
+        </div>
+
+        <div class="gg g-row rv r3">
+          <div class="g-lbl"><span class="gi">🎪</span>限时活动</div>
+          <div class="g-bar gr" style="grid-column:2 / -1;">正常参与</div>
+        </div>
+
+        <div class="gg g-row rv r3">
+          <div class="g-lbl"><span class="gi">🔚</span>回归结束</div>
+          <div class="g-tag gy" style="grid-column:9;">全下线</div>
+        </div>
+
+        <!-- Separator -->
+        <div class="gg rv r4"><div class="g-sep"></div></div>
+
+        <!-- 付费线 -->
+        <div class="gg rv r4"><div class="g-hdr gd">💰 付费线</div></div>
+
+        <div class="gg g-row rv r4">
+          <div class="g-lbl"><span class="gi">🤫</span>完全静默</div>
+          <div class="g-bar gy" style="grid-column:2;">首日不弹付费</div>
+        </div>
+
+        <div class="gg g-row rv r4">
+          <div class="g-lbl"><span class="gi">🎫</span>回归礼包</div>
+          <div class="g-tag gd" style="grid-column:2;">回归礼包（条件触发）</div>
+        </div>
+
+        <div class="gg g-row rv r4">
+          <div class="g-lbl"><span class="gi">🎟️</span>通行证</div>
+          <div class="g-bar gd" style="grid-column:3 / 9;">翻倍 + 追回差价</div>
+        </div>
+
+        <div class="gg g-row rv r4">
+          <div class="g-lbl"><span class="gi">🎪</span>活动付费点</div>
+          <div class="g-bar gd" style="grid-column:3 / 9;">限时活动设置付费入口</div>
+        </div>
+
+        <!-- Merged: 商业化恢复 + 商业化下线 -->
+        <div class="gg g-row rv r4">
+          <div class="g-lbl"><span class="gi">📉</span>商业化收尾</div>
+          <div class="g-body">
+            <div class="bar gy" style="left:12.5%;width:75%;">低频恢复</div>
+            <div class="tag gy" style="left:87.5%;width:12.5%;">全下线</div>
+          </div>
+        </div>
+
+        <!-- Footnote -->
+        <div class="g-foot rv r5">
+          *回归礼包：当日第 2 次破产触发 | 通行证：礼包已买仍没钱 / 打够局数即提前解锁，非固定 Day 2
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ============ SLIDE 3: 对照 ============ -->
+    <div class="slide s3" data-index="2">
+      <div class="s3-title rv r1">问题 → 方案 一一对应</div>
+      <div class="s3-grid">
+        <div class="s3col">
+          <div class="s3col-head pr">问 题</div>
+          <div class="scard pr rv r2"><span class="st"><span class="hl">无欢迎仪式</span><span class="qn">"连点欢迎都没有"</span></span><span class="sico">🤷</span></div>
+          <div class="scard pr rv r3"><span class="st"><span class="hl">引导差</span><span class="qn">"弹窗删了找不到"</span></span><span class="sico">🔍</span></div>
+          <div class="scard pr rv r4"><span class="st"><span class="hl">广告轰炸</span><span class="qn">"35分钟弹8次"</span></span><span class="sico">🚫</span></div>
+          <div class="scard pr rv r5"><span class="st"><span class="hl">付费压迫</span><span class="qn">"回来就要钱"</span></span><span class="sico">💸</span></div>
+          <div class="scard pr rv r6"><span class="st"><span class="hl">破产太快</span><span class="qn">"第3局破产"</span></span><span class="sico">💥</span></div>
+          <div class="scard pr rv r7"><span class="st"><span class="hl">刺激不足</span><span class="qn">"小场赢太少"</span></span><span class="sico">😐</span></div>
+          <div class="scard pr rv r8"><span class="st"><span class="hl">无付费入口</span><span class="qn">"想花钱没处花"</span></span><span class="sico">🔒</span></div>
+        </div>
+        <div class="s3mid"><div class="arr">→</div></div>
+        <div class="s3col">
+          <div class="s3col-head so">方 案</div>
+          <div class="scard so rv r2"><span class="sico">🎬</span><span class="st"><span class="hl">回归动画 + 礼包</span><span class="sub">进门即被欢迎</span></span></div>
+          <div class="scard so rv r3"><span class="sico">🧩</span><span class="st"><span class="hl">引导常驻入口</span><span class="sub">随时回看+奖励</span></span></div>
+          <div class="scard so rv r4"><span class="sico">🛡️</span><span class="st"><span class="hl">安全窗口</span><span class="sub">初期零广告</span></span></div>
+          <div class="scard so rv r5"><span class="sico">🤫</span><span class="st"><span class="hl">首日静默+条件触发</span><span class="sub">先体验再付费</span></span></div>
+          <div class="scard so rv r6"><span class="sico">🆓</span><span class="st"><span class="hl">免费救援+回归礼包</span><span class="sub">破产不弃坑</span></span></div>
+          <div class="scard so rv r7"><span class="sico">📅</span><span class="st"><span class="hl">7日签到递进奖励</span><span class="sub">每天有收获</span></span></div>
+          <div class="scard so rv r8"><span class="sico">🎪</span><span class="st"><span class="hl">限时活动付费点</span><span class="sub">有处可花</span></span></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="page-ctrl" id="pageCtrl">1 / 3</div>
+  <div class="nav">
+    <button class="btn" id="prevBtn">‹</button>
+    <div class="dots" id="dots">
+      <span class="dot active" data-go="0"></span>
+      <span class="dot" data-go="1"></span>
+      <span class="dot" data-go="2"></span>
+    </div>
+    <button class="btn" id="nextBtn">›</button>
+  </div>
+  <div class="kb-hint">← 方向键切换 →</div>
+</div>
+
+<script>
+(function(){
+  var s=document.getElementById('slides');
+  var d=document.querySelectorAll('.dot');
+  var p=document.getElementById('pageCtrl');
+  var b=document.getElementById('prevBtn');
+  var n=document.getElementById('nextBtn');
+  var t=document.querySelectorAll('.slide').length;
+  var c=0;
+  function g(i){
+    if(i<0)i=0;if(i>=t)i=t-1;c=i;
+    s.style.transform='translateX(-'+(c*100)+'%)';
+    d.forEach(function(x,j){x.classList.toggle('active',j===c);});
+    p.textContent=(c+1)+' / '+t;
+    document.querySelectorAll('.slide').forEach(function(x,j){x.classList.toggle('active',j===c);});
+  }
+  d.forEach(function(x){x.addEventListener('click',function(){g(parseInt(x.dataset.go));});});
+  b.addEventListener('click',function(){g(c-1);});
+  n.addEventListener('click',function(){g(c+1);});
+  document.addEventListener('keydown',function(e){if(e.key==='ArrowLeft')g(c-1);if(e.key==='ArrowRight')g(c+1);});
+  document.querySelector('.slide[data-index="0"]').classList.add('active');
+})();
+</script>
+</body>
+</html>
